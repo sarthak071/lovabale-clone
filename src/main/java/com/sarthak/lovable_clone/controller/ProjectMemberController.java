@@ -3,7 +3,6 @@ package com.sarthak.lovable_clone.controller;
 import com.sarthak.lovable_clone.dto.member.InviteMemberRequest;
 import com.sarthak.lovable_clone.dto.member.MemberResponse;
 import com.sarthak.lovable_clone.dto.member.UpdateMemberRoleRequest;
-import com.sarthak.lovable_clone.entity.ProjectMember;
 import com.sarthak.lovable_clone.service.ProjectMemberService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -38,8 +37,9 @@ public class ProjectMemberController {
     }
 
     @DeleteMapping("/{memberId}")
-    public ResponseEntity<MemberResponse> deleteMember(@PathVariable Long projectId , @PathVariable Long memberId){
+    public ResponseEntity<Void> deleteMember(@PathVariable Long projectId , @PathVariable Long memberId){
         Long userId = 1L;
-        return ResponseEntity.ok(projectMemberService.deleteProjectMember(projectId,memberId,userId));
+        projectMemberService.removeProjectMember(projectId,memberId,userId);
+        return ResponseEntity.noContent().build();
     }
 }
