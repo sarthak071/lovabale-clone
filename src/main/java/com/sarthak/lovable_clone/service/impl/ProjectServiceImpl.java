@@ -4,8 +4,13 @@ import com.sarthak.lovable_clone.dto.project.ProjectRequest;
 import com.sarthak.lovable_clone.dto.project.ProjectResponse;
 import com.sarthak.lovable_clone.dto.project.ProjectSummaryResponse;
 import com.sarthak.lovable_clone.entity.Project;
+import com.sarthak.lovable_clone.entity.ProjectMember;
+import com.sarthak.lovable_clone.entity.ProjectMemberId;
 import com.sarthak.lovable_clone.entity.User;
+import com.sarthak.lovable_clone.enums.ProjectRole;
+import com.sarthak.lovable_clone.error.ResourceNotFoundException;
 import com.sarthak.lovable_clone.mapper.ProjectMapper;
+import com.sarthak.lovable_clone.repository.ProjectMemberRepository;
 import com.sarthak.lovable_clone.repository.ProjectRepository;
 import com.sarthak.lovable_clone.repository.UserRepository;
 import com.sarthak.lovable_clone.service.ProjectService;
@@ -23,17 +28,30 @@ public class ProjectServiceImpl implements ProjectService {
     private final ProjectRepository projectRepository;
     private final UserRepository userRepository;
     private final ProjectMapper projectMapper;
+    private final ProjectMemberRepository projectMemberRepository;
 
     @Override
     public ProjectResponse createProject(ProjectRequest request, Long userId) {
-        User owner = userRepository.findById(userId).orElseThrow();
+        User owner = userRepository.findById(userId).orElseThrow(
+                ()-> new ResourceNotFoundException("User",userId.toString())
+        );
         Project project = Project.builder()
                 .name(request.name())
-                .owner(owner)
                 .build();
-        project = projectRepository.save(project);
+        projectRepository.save(project);
 
-        return  projectMapper.toProjectResponse(project);
+        ProjectMemberId projectMemberId = new ProjectMemberId(project.getId(), owner.getId());
+        ProjectMember projectMember = ProjectMember.builder()
+                .id(projectMemberId)
+                .projectRole(ProjectRole.OWNER)
+                .user(owner)
+                .acceptedAt(Instant.now())
+                .invitedAt(Instant.now())
+                .project(project)
+                .build();
+        projectMemberRepository.save(projectMember);
+
+        return projectMapper.toProjectResponse(project);
     }
 
     @Override
@@ -46,18 +64,15 @@ public class ProjectServiceImpl implements ProjectService {
 
     @Override
     public ProjectResponse getUserProjectById(Long id, Long userId) {
-        Project project = getAccessibleProjectById(id,userId);
+        Project project = getAccessibleProjectById(id, userId);
 
-        if(!project.getOwner().getId().equals(userId)){
-            throw new RuntimeException("You are not allowed to update the ");
-        }
         return projectMapper.toProjectResponse(project);
     }
 
 
     @Override
     public ProjectResponse updateProject(Long id, ProjectRequest request, Long userId) {
-        Project project = getAccessibleProjectById(id,userId);
+        Project project = getAccessibleProjectById(id, userId);
         project.setName(request.name());
         project = projectRepository.save(project);
         return projectMapper.toProjectResponse(project);
@@ -65,15 +80,13 @@ public class ProjectServiceImpl implements ProjectService {
 
     @Override
     public void softDelete(Long id, Long userId) {
-        Project project = getAccessibleProjectById(id,userId);
-        if(!project.getOwner().getId().equals(userId)){
-            throw new RuntimeException("You are not allowed to delete");
-        }
+        Project project = getAccessibleProjectById(id, userId);
+
         project.setDeletedAt(Instant.now());
         projectRepository.save(project);
     }
 
-    private Project getAccessibleProjectById(Long projectId, Long userId){
-        return projectRepository.findAccessibleProjectById(projectId,userId).orElseThrow();
+    private Project getAccessibleProjectById(Long projectId, Long userId) {
+        return projectRepository.findAccessibleProjectById(projectId, userId).orElseThrow(() -> new ResourceNotFoundException("Project", projectId.toString()));
     }
 }

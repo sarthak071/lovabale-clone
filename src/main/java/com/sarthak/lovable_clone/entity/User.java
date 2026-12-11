@@ -22,11 +22,10 @@ public class User {
     Long id;
 
     @Column(nullable = false)
-    String email;
-    String passwordHash;
+    String username;
+    String password;
     String name;
 
-    String avatarUrl;
 
     @CreationTimestamp
     Instant createdAt;
